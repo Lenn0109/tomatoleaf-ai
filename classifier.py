@@ -1,4 +1,4 @@
-"""ONNX Runtime inference engine & botanical leaf validator for TomatoLeaf AI (EfficientNetB0)."""
+"""ONNX Runtime inference engine & two-tier OOD leaf validator for TomatoLeaf AI."""
 
 from __future__ import annotations
 
@@ -32,6 +32,11 @@ DEFAULT_CLASSES = [
     "yellow_leaf_curl",
 ]
 
+# Calibrated on hold-out test set & non-tomato foliage OOD samples
+MIN_CONFIDENCE_PCT = 52.0
+UNCERTAIN_CONFIDENCE_PCT = 65.0
+MAX_UNCERTAIN_ENTROPY = 0.54
+
 
 def _softmax(x: np.ndarray) -> np.ndarray:
     shifted = np.exp(x - np.max(x))
@@ -57,11 +62,10 @@ def _rgb_to_hsv(arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np
 
 
 def validate_leaf_image(image: Image.Image) -> Dict[str, Any]:
-    """Check whether an input image plausibly depicts a real tomato leaf rather than random graphics/OOD."""
+    """Tier-1 botanical & spatial check to reject non-leaf graphics, screenshots, and random objects."""
     rgb_224 = ImageOps.exif_transpose(image).convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
     arr224 = np.asarray(rgb_224, dtype=np.float32) / 255.0
 
-    # 32x32 box-filtered spatial map preserves continuous leaf blades while suppressing pixel noise & thin UI borders
     rgb_32 = rgb_224.resize((32, 32), Image.Resampling.BOX)
     arr32 = np.asarray(rgb_32, dtype=np.float32) / 255.0
 
@@ -96,11 +100,12 @@ def validate_leaf_image(image: Image.Image) -> Dict[str, Any]:
         reasons.append("Pola piksel terlalu acak/berisik (noise), bukan struktur jaringan daun.")
     if green_ratio < 0.075 or broad_ratio < 0.092 or gdom_ratio < 0.030:
         reasons.append(
-            "Tidak terdeteksi area dedaunan tomat yang cukup (proporsi warna hijau/klorosis daun terlalu rendah)."
+            "Tidak terdeteksi area dedaunan yang cukup (proporsi warna hijau/klorosis alami terlalu rendah)."
         )
 
     return {
         "is_valid_leaf": len(reasons) == 0,
+        "rejection_stage": "non_leaf_visual" if reasons else None,
         "reasons": reasons,
         "metrics": {
             "foliage_coverage_pct": round(green_ratio * 100.0, 1),
@@ -160,7 +165,6 @@ class TomatoLeafClassifier:
         rgb = ImageOps.exif_transpose(image).convert("RGB")
         orig_w, orig_h = rgb.size
         resized = rgb.resize(self.input_size, Image.Resampling.BILINEAR)
-        # EfficientNetB0 includes built-in rescaling expecting float32 RGB in [0, 255]
         arr = np.asarray(resized, dtype=np.float32)
         batch = np.expand_dims(arr, axis=0)
         return batch, {
@@ -174,18 +178,21 @@ class TomatoLeafClassifier:
         batch, img_meta = self.preprocess(image)
         leaf_check = validate_leaf_image(image)
 
+        # Tier-1 Gate: non-leaf graphics / screenshots / memes / noise
         if enforce_leaf_gate and not leaf_check["is_valid_leaf"]:
             return {
                 "is_valid_leaf": False,
+                "rejection_stage": "non_leaf_visual",
                 "validation": leaf_check,
                 "predicted_class": "non_tomato_leaf",
                 "confidence": 0.0,
+                "entropy": 1.0,
                 "disease": None,
                 "predictions": [],
                 "inference_ms": 0.0,
                 "image_info": img_meta,
                 "architecture": self.metrics.get("model_architecture", "EfficientNetB0"),
-                "engine": "Botanical Leaf Validator + ONNX Runtime",
+                "engine": "Two-Tier Botanical Validator + ONNX Runtime",
             }
 
         t0 = time.perf_counter()
@@ -222,12 +229,50 @@ class TomatoLeafClassifier:
                 }
             )
 
+        # Tier-2 Gate: reject non-tomato plant species / ambiguous foliage with low confidence or high entropy
+        is_ood_foliage = (confidence < MIN_CONFIDENCE_PCT) or (
+            confidence < UNCERTAIN_CONFIDENCE_PCT and norm_entropy > MAX_UNCERTAIN_ENTROPY
+        )
+        if enforce_leaf_gate and is_ood_foliage:
+            ood_reasons = [
+                (
+                    f"Keyakinan klasifikasi terlalu rendah ({confidence:.2f}%, entropi {norm_entropy:.2f}) — "
+                    "pola morfologi daun tidak cocok dengan distribusi 10 kelas daun tomat."
+                ),
+                (
+                    "Kemungkinan gambar menampilkan daun tanaman jenis lain (bukan tomat), banyak helai daun "
+                    "sekaligus, atau pencahayaan/fokus kurang jelas."
+                ),
+            ]
+            leaf_check["is_valid_leaf"] = False
+            leaf_check["rejection_stage"] = "non_tomato_foliage"
+            leaf_check["reasons"] = ood_reasons
+            leaf_check["metrics"]["peak_confidence_pct"] = round(confidence, 2)
+            leaf_check["metrics"]["entropy"] = round(norm_entropy, 3)
+
+            return {
+                "is_valid_leaf": False,
+                "rejection_stage": "non_tomato_foliage",
+                "validation": leaf_check,
+                "predicted_class": "non_tomato_leaf",
+                "confidence": round(confidence, 2),
+                "entropy": round(norm_entropy, 3),
+                "disease": None,
+                "predictions": predictions[:3],
+                "inference_ms": round(elapsed_ms, 2),
+                "image_info": img_meta,
+                "architecture": self.metrics.get("model_architecture", "EfficientNetB0"),
+                "engine": "Two-Tier Botanical Validator + ONNX Runtime",
+            }
+
         return {
             "is_valid_leaf": True,
+            "rejection_stage": None,
             "validation": leaf_check,
-            "low_confidence_warning": confidence < 50.0 and norm_entropy > 0.58,
+            "low_confidence_warning": False,
             "predicted_class": pred_class,
             "confidence": round(confidence, 2),
+            "entropy": round(norm_entropy, 3),
             "disease": get_disease_info(pred_class),
             "predictions": predictions,
             "inference_ms": round(elapsed_ms, 2),
