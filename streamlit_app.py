@@ -42,7 +42,6 @@ html, body, [class*="css"] {
     font-variant-numeric: tabular-nums;
 }
 
-/* Header Hero */
 .tl-hero {
     background: linear-gradient(135deg, #14532d 0%, #15803d 55%, #059669 100%);
     border-radius: 20px;
@@ -110,7 +109,6 @@ html, body, [class*="css"] {
     box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.28);
 }
 
-/* KPI Strip */
 .tl-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -153,7 +151,6 @@ html, body, [class*="css"] {
     margin-top: 0.25rem;
 }
 
-/* Laser Scanner Frame */
 .tl-scan-frame {
     position: relative;
     width: 100%;
@@ -233,13 +230,22 @@ html, body, [class*="css"] {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Cards & Badges */
 .tl-card {
     background: #ffffff;
     border: 1px solid #dcece2;
     border-radius: 18px;
     padding: 1.35rem 1.4rem;
     box-shadow: 0 8px 24px -14px rgba(21, 128, 61, 0.16);
+    margin-bottom: 1rem;
+    animation: tl-fade-up 300ms ease-out;
+}
+
+.tl-card-reject {
+    background: #fff8f8;
+    border: 1.5px solid #fca5a5;
+    border-radius: 18px;
+    padding: 1.45rem 1.5rem;
+    box-shadow: 0 10px 24px -14px rgba(220, 38, 38, 0.22);
     margin-bottom: 1rem;
     animation: tl-fade-up 300ms ease-out;
 }
@@ -278,6 +284,17 @@ html, body, [class*="css"] {
     border-radius: 10px;
     padding: 0.6rem 0.85rem;
     font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+}
+
+.tl-warn-banner {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+    border-radius: 10px;
+    padding: 0.65rem 0.9rem;
+    font-size: 0.84rem;
     font-weight: 600;
     margin-bottom: 1rem;
 }
@@ -331,21 +348,22 @@ html, body, [class*="css"] {
     border-radius: 999px;
 }
 
-/* Probability list */
 .tl-prob-row {
-    margin-bottom: 0.6rem;
+    margin-bottom: 0.65rem;
 }
 
 .tl-prob-meta {
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
     font-size: 0.84rem;
-    margin-bottom: 0.22rem;
+    margin-bottom: 0.24rem;
 }
 
 .tl-prob-track {
     width: 100%;
-    height: 7px;
+    height: 8px;
     border-radius: 999px;
     background: #e6f2ea;
     overflow: hidden;
@@ -363,7 +381,6 @@ html, body, [class*="css"] {
     background: #94a3b8;
 }
 
-/* Insights */
 .tl-insight {
     background: #f4faf6;
     border: 1px solid #dcece2;
@@ -383,14 +400,14 @@ html, body, [class*="css"] {
     color: #0f172a;
 }
 
-.tl-insight ul {
+.tl-insight ul, .tl-reason-list {
     margin: 0;
     padding-left: 1.15rem;
     font-size: 0.85rem;
     color: #1e293b;
 }
 
-.tl-insight li {
+.tl-insight li, .tl-reason-list li {
     margin-bottom: 0.35rem;
 }
 
@@ -418,6 +435,12 @@ html, body, [class*="css"] {
 }
 </style>
 """
+
+
+def render_html(markup: str, target: Any = None) -> None:
+    """Render raw HTML safely without 4-space indentation or blank lines that trigger CommonMark code blocks."""
+    compact = "\n".join(line.strip() for line in markup.splitlines() if line.strip())
+    (target or st).markdown(compact, unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Memuat model EfficientNetB0 (ONNX Runtime)...")
@@ -451,20 +474,20 @@ def image_to_data_uri(image: Image.Image) -> str:
     return f"data:image/jpeg;base64,{b64}"
 
 
-def render_scan_overlay_html(image: Image.Image, status_text: str) -> str:
+def build_scan_overlay_html(image: Image.Image, status_text: str) -> str:
     uri = image_to_data_uri(image)
-    return f"""
-    <div class="tl-scan-frame">
-      <img src="{uri}" alt="Pemindaian citra daun tomat" />
-      <div class="tl-scan-grid"></div>
-      <div class="tl-scan-corner tl-c-tl"></div>
-      <div class="tl-scan-corner tl-c-tr"></div>
-      <div class="tl-scan-corner tl-c-bl"></div>
-      <div class="tl-scan-corner tl-c-br"></div>
-      <div class="tl-scan-beam"></div>
-      <div class="tl-scan-pill mono">{html.escape(status_text)}</div>
-    </div>
-    """
+    return (
+        f'<div class="tl-scan-frame">'
+        f'<img src="{uri}" alt="Pemindaian citra daun tomat" />'
+        f'<div class="tl-scan-grid"></div>'
+        f'<div class="tl-scan-corner tl-c-tl"></div>'
+        f'<div class="tl-scan-corner tl-c-tr"></div>'
+        f'<div class="tl-scan-corner tl-c-bl"></div>'
+        f'<div class="tl-scan-corner tl-c-br"></div>'
+        f'<div class="tl-scan-beam"></div>'
+        f'<div class="tl-scan-pill mono">{html.escape(status_text)}</div>'
+        f"</div>"
+    )
 
 
 def render_hero_and_kpis(clf: TomatoLeafClassifier) -> None:
@@ -479,7 +502,12 @@ def render_hero_and_kpis(clf: TomatoLeafClassifier) -> None:
     splits = metrics.get("splits", {})
     total_imgs = splits.get("total", 1001)
 
-    st.markdown(
+    val_acc_txt = f"{val_acc * 100:.2f}%" if isinstance(val_acc, (int, float)) else "--"
+    val_loss_txt = f"{val_loss:.4f}" if isinstance(val_loss, (int, float)) else "--"
+    test_acc_txt = f"{test_acc * 100:.2f}%" if isinstance(test_acc, (int, float)) else "--"
+    f1_txt = f"{macro_f1 * 100:.1f}%" if isinstance(macro_f1, (int, float)) else "--"
+
+    render_html(
         f"""
         <div class="tl-hero">
           <div class="tl-hero-left">
@@ -499,7 +527,6 @@ def render_hero_and_kpis(clf: TomatoLeafClassifier) -> None:
             <span class="mono">{html.escape(arch)} &middot; ONNX Runtime Active</span>
           </div>
         </div>
-
         <div class="tl-kpi-grid">
           <div class="tl-kpi-card">
             <div class="tl-kpi-top">
@@ -509,7 +536,6 @@ def render_hero_and_kpis(clf: TomatoLeafClassifier) -> None:
             <div class="tl-kpi-val">{html.escape(arch)}</div>
             <div class="tl-kpi-sub">224&times;224 RGB &middot; ONNX Runtime CPU</div>
           </div>
-
           <div class="tl-kpi-card">
             <div class="tl-kpi-top">
               <span class="tl-kpi-label">Training Schedule</span>
@@ -518,27 +544,67 @@ def render_hero_and_kpis(clf: TomatoLeafClassifier) -> None:
             <div class="tl-kpi-val mono">{epochs} Epochs</div>
             <div class="tl-kpi-sub">{total_imgs:,} Curated Tomato Leaf Images</div>
           </div>
-
           <div class="tl-kpi-card">
             <div class="tl-kpi-top">
               <span class="tl-kpi-label">Best Validation Acc</span>
               <span class="tl-badge tl-badge-green">Epoch {best_epoch}</span>
             </div>
-            <div class="tl-kpi-val mono">{f"{val_acc * 100:.2f}%" if isinstance(val_acc, (int, float)) else "--"}</div>
-            <div class="tl-kpi-sub">Val Loss: {f"{val_loss:.4f}" if isinstance(val_loss, (int, float)) else "--"}</div>
+            <div class="tl-kpi-val mono">{val_acc_txt}</div>
+            <div class="tl-kpi-sub">Val Loss: {val_loss_txt}</div>
           </div>
-
           <div class="tl-kpi-card">
             <div class="tl-kpi-top">
               <span class="tl-kpi-label">Unseen Test Accuracy</span>
-              <span class="tl-badge tl-badge-amber">F1 {f"{macro_f1 * 100:.1f}%" if isinstance(macro_f1, (int, float)) else "--"}</span>
+              <span class="tl-badge tl-badge-amber">F1 {f1_txt}</span>
             </div>
-            <div class="tl-kpi-val mono">{f"{test_acc * 100:.2f}%" if isinstance(test_acc, (int, float)) else "--"}</div>
+            <div class="tl-kpi-val mono">{test_acc_txt}</div>
             <div class="tl-kpi-sub">{splits.get("test", 100)} Hold-out Test Samples</div>
           </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
+    )
+
+
+def render_non_leaf_card(result: Dict[str, Any], source_label: str) -> None:
+    val = result.get("validation", {})
+    reasons = val.get("reasons", ["Citra tidak memenuhi karakteristik visual daun tomat."])
+    m = val.get("metrics", {})
+    im = result.get("image_info", {})
+    reasons_li = "".join(f"<li>{html.escape(r)}</li>" for r in reasons)
+
+    render_html(
+        f"""
+        <div class="tl-card-reject">
+          <div>
+            <span class="tl-badge tl-badge-red">BUKAN CITRA DAUN TOMAT</span>
+            <span class="tl-badge tl-badge-slate mono">Validasi Ditolak</span>
+          </div>
+          <h2 class="tl-diag-title" style="color:#991b1b;">Citra Tidak Dikenali Sebagai Daun Tomat</h2>
+          <p class="tl-diag-summary" style="margin-bottom:0.85rem;">
+            Sistem mendeteksi bahwa gambar yang diunggah (<strong>{html.escape(source_label)}</strong>) bukan foto daun tomat,
+            sehingga diagnosis penyakit tidak ditampilkan agar tidak menghasilkan prediksi keliru.
+          </p>
+          <div class="tl-insight" style="background:#ffffff;border-color:#fecaca;">
+            <h4>Alasan Penolakan Validasi:</h4>
+            <ul class="tl-reason-list">{reasons_li}</ul>
+          </div>
+          <div class="tl-insight tl-insight-green" style="margin-top:0.85rem;">
+            <h4>Panduan Foto yang Valid:</h4>
+            <ul class="tl-reason-list">
+              <li>Gunakan foto <strong>1 helai daun tomat</strong> yang jelas dan fokus di tengah bingkai.</li>
+              <li>Hindari screenshot layar, poster/meme, gambar kartun/anime, atau objek non-tanaman.</li>
+              <li>Atau coba tab <strong>Sampel Uji (10 Kelas)</strong> untuk melihat contoh foto daun tomat yang valid.</li>
+            </ul>
+          </div>
+          <div class="tl-tech-footer mono">
+            <span>File: {html.escape(source_label)}</span>
+            <span>Resolusi: {im.get("width", "-")}×{im.get("height", "-")} px</span>
+            <span>Area Daun Hijau: {m.get("foliage_coverage_pct", 0.0)}%</span>
+            <span>Piksel Hitam/Putih Pekat: {m.get("pure_bw_pct", 0.0)}%</span>
+            <span>Warna Neon/Grafis: {m.get("neon_graphic_pct", 0.0)}%</span>
+          </div>
+        </div>
+        """
     )
 
 
@@ -547,6 +613,10 @@ def render_prediction_panel(
     source_label: str,
     ground_truth: Optional[str] = None,
 ) -> None:
+    if not result.get("is_valid_leaf", True):
+        render_non_leaf_card(result, source_label)
+        return
+
     info = result["disease"]
     conf = float(result["confidence"])
     sev = info.get("severity", "sedang")
@@ -566,10 +636,19 @@ def render_prediction_panel(
             f"</div>"
         )
 
-    st.markdown(
+    warn_html = ""
+    if result.get("low_confidence_warning"):
+        warn_html = (
+            '<div class="tl-warn-banner">'
+            "Peringatan Keyakinan Rendah: Pastikan gambar benar-benar menampilkan daun tomat dengan pencahayaan jelas."
+            "</div>"
+        )
+
+    render_html(
         f"""
         <div class="tl-card">
           {gt_html}
+          {warn_html}
           <div>
             <span class="tl-badge tl-badge-slate">{html.escape(info['category'])}</span>
             <span class="tl-badge {sev_cls}">{html.escape(info['severity_label'])}</span>
@@ -581,7 +660,6 @@ def render_prediction_panel(
             &middot; <em>{html.escape(info['scientific_name'])}</em>
           </p>
           <p class="tl-diag-summary">{html.escape(info['summary'])}</p>
-
           <div class="tl-conf-box">
             <div class="tl-conf-head">
               <span style="font-size:0.84rem;font-weight:600;color:#475569;">Confidence Score</span>
@@ -592,14 +670,13 @@ def render_prediction_panel(
             </div>
           </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
     show_all = st.toggle("Tampilkan seluruh 10 kelas probabilitas", value=False, key="toggle_all_probs")
     preds = result["predictions"] if show_all else result["predictions"][:5]
 
-    prob_rows = []
+    prob_rows: List[str] = []
     for idx, p in enumerate(preds):
         fill_cls = "tl-prob-fill-top" if idx == 0 else "tl-prob-fill-rest"
         name_html = (
@@ -609,45 +686,38 @@ def render_prediction_panel(
         )
         width_pct = max(float(p["probability"]), 0.7)
         prob_rows.append(
-            f"""
-            <div class="tl-prob-row">
-              <div class="tl-prob-meta">
-                <span>{name_html} <span class="mono" style="color:#64748b;font-size:0.75rem;">{html.escape(p['class_id'])}</span></span>
-                <span class="mono" style="font-weight:600;">{p['probability']:.2f}%</span>
-              </div>
-              <div class="tl-prob-track">
-                <div class="{fill_cls}" style="width:{width_pct:.2f}%;"></div>
-              </div>
-            </div>
-            """
+            f'<div class="tl-prob-row">'
+            f'<div class="tl-prob-meta">'
+            f'<span>{name_html} <span class="mono" style="color:#64748b;font-size:0.75rem;">{html.escape(p["class_id"])}</span></span>'
+            f'<span class="mono" style="font-weight:600;">{p["probability"]:.2f}%</span>'
+            f"</div>"
+            f'<div class="tl-prob-track">'
+            f'<div class="{fill_cls}" style="width:{width_pct:.2f}%;"></div>'
+            f"</div>"
+            f"</div>"
         )
 
-    st.markdown(
+    render_html(
         f"""
         <div class="tl-card">
           <h3 style="margin:0 0 0.85rem;font-size:0.98rem;color:#0f172a;">Distribusi Probabilitas Kelas</h3>
-          {''.join(prob_rows)}
+          {"".join(prob_rows)}
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
     col_s, col_r = st.columns(2, gap="medium")
     symptoms_li = "".join(f"<li>{html.escape(s)}</li>" for s in info.get("symptoms", []))
     recs_li = "".join(f"<li>{html.escape(r)}</li>" for r in info.get("recommendations", []))
     with col_s:
-        st.markdown(
-            f'<div class="tl-insight"><h4>Ciri &amp; Gejala Visual</h4><ul>{symptoms_li}</ul></div>',
-            unsafe_allow_html=True,
-        )
+        render_html(f'<div class="tl-insight"><h4>Ciri &amp; Gejala Visual</h4><ul>{symptoms_li}</ul></div>')
     with col_r:
-        st.markdown(
-            f'<div class="tl-insight tl-insight-green"><h4>Rekomendasi Penanganan</h4><ul>{recs_li}</ul></div>',
-            unsafe_allow_html=True,
+        render_html(
+            f'<div class="tl-insight tl-insight-green"><h4>Rekomendasi Penanganan</h4><ul>{recs_li}</ul></div>'
         )
 
     im = result["image_info"]
-    st.markdown(
+    render_html(
         f"""
         <div class="tl-tech-footer mono">
           <span>Source: {html.escape(source_label)}</span>
@@ -655,8 +725,7 @@ def render_prediction_panel(
           <span>Model Input: {html.escape(im['model_input'])}</span>
           <span>Engine: {html.escape(result['engine'])}</span>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
@@ -682,7 +751,7 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
             uploaded = st.file_uploader(
                 "Pilih atau seret foto daun tomat (JPG, PNG, WEBP, BMP)",
                 type=["jpg", "jpeg", "png", "webp", "bmp"],
-                help="Ukuran maksimal 15 MB. Setelah foto tampil, tekan tombol Analisis Citra Daun.",
+                help="Ukuran maksimal 15 MB. Unggah foto daun tomat lalu tekan tombol Analisis Citra Daun.",
             )
             if uploaded is not None:
                 raw_bytes = uploaded.getvalue()
@@ -731,7 +800,7 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                 width="stretch",
             )
         else:
-            preview_slot.markdown(
+            render_html(
                 """
                 <div class="tl-card" style="text-align:center;padding:2.5rem 1.5rem;">
                   <p style="font-weight:700;font-size:1.02rem;color:#0f172a;margin:0 0 0.4rem;">
@@ -742,7 +811,7 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                   </p>
                 </div>
                 """,
-                unsafe_allow_html=True,
+                target=preview_slot,
             )
 
         analyze_clicked = st.button(
@@ -767,19 +836,22 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
             for idx, (s_cls, s_path) in enumerate(sample_files, start=1):
                 with Image.open(s_path) as s_img:
                     res = clf.predict_pil(s_img)
-                ok = res["predicted_class"] == s_cls
+                ok = res["is_valid_leaf"] and res["predicted_class"] == s_cls
                 matched += int(ok)
                 total_ms += res["inference_ms"]
                 rows.append(
                     {
                         "Aktual": get_disease_info(s_cls)["name_id"],
-                        "Prediksi": res["disease"]["name_id"],
+                        "Prediksi": res["disease"]["name_id"] if res["disease"] else "Ditolak",
                         "Confidence": f"{res['confidence']:.1f}%",
                         "Latency": f"{res['inference_ms']:.1f} ms",
                         "Status": "Cocok" if ok else "Berbeda",
                     }
                 )
-                bench_prog.progress(int(idx / len(sample_files) * 100), text=f"Menguji kelas {idx}/{len(sample_files)}...")
+                bench_prog.progress(
+                    int(idx / len(sample_files) * 100),
+                    text=f"Menguji kelas {idx}/{len(sample_files)}...",
+                )
                 time.sleep(0.08)
             bench_prog.empty()
             avg_ms = total_ms / max(1, len(sample_files))
@@ -794,15 +866,15 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
 
         if analyze_clicked and selected_image is not None and image_key is not None:
             stages = [
-                (22, "[1/4] Pra-pemrosesan & Resize 224×224 RGB...", 0.42),
-                (56, "[2/4] Ekstraksi Fitur Tekstur (EfficientNetB0)...", 0.52),
-                (86, "[3/4] Inferensi Klasifikasi 10 Kelas (ONNX)...", 0.46),
-                (100, "[4/4] Menyusun Profil Diagnosis & Rekomendasi...", 0.36),
+                (25, "[1/4] Validasi Citra Daun & Pra-pemrosesan 224×224...", 0.42),
+                (58, "[2/4] Ekstraksi Fitur Tekstur (EfficientNetB0)...", 0.48),
+                (88, "[3/4] Inferensi Klasifikasi 10 Kelas (ONNX)...", 0.44),
+                (100, "[4/4] Menyusun Hasil Diagnosis & Rekomendasi...", 0.34),
             ]
             computed_result: Optional[Dict[str, Any]] = None
 
             with result_slot.container():
-                st.markdown(
+                render_html(
                     """
                     <div class="tl-card" style="padding:1.6rem;">
                       <span class="tl-badge tl-badge-green">SCANNING ACTIVE</span>
@@ -810,33 +882,32 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                         Menganalisis Citra Daun Tomat...
                       </h2>
                       <p style="margin:0;font-size:0.88rem;color:#475569;">
-                        Pipeline EfficientNetB0 + ONNX Runtime sedang memindai pola bercak, warna klorosis, dan struktur helai daun.
+                        Sistem memverifikasi objek daun tomat lalu memindai tekstur bercak dengan EfficientNetB0 + ONNX Runtime.
                       </p>
                     </div>
-                    """,
-                    unsafe_allow_html=True,
+                    """
                 )
                 progress_bar = st.progress(5, text="Menyiapkan pipeline analisis...")
                 stage_log = st.empty()
                 completed_lines: List[str] = []
 
                 for pct, label, delay in stages:
-                    preview_slot.markdown(
-                        render_scan_overlay_html(selected_image, label),
-                        unsafe_allow_html=True,
-                    )
+                    render_html(build_scan_overlay_html(selected_image, label), target=preview_slot)
                     progress_bar.progress(pct, text=label)
                     completed_lines.append(f"- `{pct:3d}%` {label}")
                     stage_log.markdown("\n".join(completed_lines))
 
-                    if pct == 86:
-                        computed_result = clf.predict_pil(selected_image)
+                    if pct == 25:
+                        computed_result = clf.predict_pil(selected_image, enforce_leaf_gate=True)
+                        if not computed_result["is_valid_leaf"]:
+                            time.sleep(0.45)
+                            progress_bar.progress(100, text="Validasi selesai: bukan citra daun tomat.")
+                            break
                     time.sleep(delay)
 
             if computed_result is None:
-                computed_result = clf.predict_pil(selected_image)
+                computed_result = clf.predict_pil(selected_image, enforce_leaf_gate=True)
 
-            # Restore crisp clean preview photo after scan animation completes
             preview_slot.image(
                 selected_image,
                 caption=f"{source_label} ({selected_image.width}×{selected_image.height} px)",
@@ -849,7 +920,6 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
             st.session_state["analyzed_gt"] = ground_truth
             result_slot.empty()
 
-        # Render persisted result only if it matches the currently selected image
         if (
             selected_image is not None
             and image_key is not None
@@ -862,7 +932,7 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                 ground_truth=st.session_state.get("analyzed_gt"),
             )
         elif selected_image is not None:
-            result_slot.markdown(
+            render_html(
                 f"""
                 <div class="tl-card" style="text-align:center;padding:3.8rem 2rem;">
                   <span class="tl-badge tl-badge-green">CITRA SIAP DIANALISIS</span>
@@ -871,14 +941,14 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                   </h2>
                   <p style="margin:0 auto;max-width:44ch;font-size:0.92rem;color:#475569;">
                     Foto <strong>{html.escape(source_label)}</strong> sudah siap di panel kiri. Tekan tombol
-                    <strong>Analisis Citra Daun</strong> untuk memulai pemindaian visual dan melihat hasil diagnosis lengkap.
+                    <strong>Analisis Citra Daun</strong> untuk memvalidasi daun dan memulai diagnosis lengkap.
                   </p>
                 </div>
                 """,
-                unsafe_allow_html=True,
+                target=result_slot,
             )
         else:
-            result_slot.markdown(
+            render_html(
                 """
                 <div class="tl-card" style="text-align:center;padding:4rem 2rem;">
                   <h2 style="margin:0 0 0.6rem;font-size:1.25rem;color:#0f172a;">Siap Mendiagnosis Daun Tomat</h2>
@@ -888,7 +958,7 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                   </p>
                 </div>
                 """,
-                unsafe_allow_html=True,
+                target=result_slot,
             )
 
 
@@ -991,7 +1061,7 @@ def render_catalog_tab(clf: TomatoLeafClassifier) -> None:
                             st.image(str(sample_path), width="stretch")
                     with c_txt:
                         sev_cls = severity_badge_class(item["severity"])
-                        st.markdown(
+                        render_html(
                             f"""
                             <span class="tl-badge tl-badge-slate">{html.escape(item['category'])}</span>
                             <span class="tl-badge {sev_cls}">{html.escape(item['severity_label'])}</span>
@@ -1001,8 +1071,7 @@ def render_catalog_tab(clf: TomatoLeafClassifier) -> None:
                               <span class="mono">{html.escape(item['id'])}</span>
                             </p>
                             <p style="margin:0;font-size:0.85rem;color:#1e293b;">{html.escape(item['summary'])}</p>
-                            """,
-                            unsafe_allow_html=True,
+                            """
                         )
                     with st.expander("Lihat Gejala & Penanganan"):
                         st.markdown("**Gejala Visual:**")
@@ -1014,7 +1083,7 @@ def render_catalog_tab(clf: TomatoLeafClassifier) -> None:
 
 
 def main() -> None:
-    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+    render_html(CUSTOM_CSS)
     clf = load_classifier()
     render_hero_and_kpis(clf)
 
