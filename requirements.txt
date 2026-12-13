@@ -1,0 +1,5 @@
+streamlit>=1.50.0
+onnxruntime>=1.19.0
+numpy>=1.26.0
+pillow>=10.4.0
+pandas>=2.2.0

@@ -1,0 +1,239 @@
+{
+  "model_architecture": "EfficientNetB0",
+  "framework": "TensorFlow 2.21.0 / Keras 3.15.1",
+  "pretrained_weights": "ImageNet (Non-MobileNet)",
+  "input_size": [
+    224,
+    224,
+    3
+  ],
+  "input_range": "[0, 255] float32 RGB (internal EfficientNetB0 rescaling)",
+  "dataset": "Roboflow tomato-leaf-diseases-0n4pp/tomato-n9beu v4 (Pascal VOC)",
+  "num_classes": 10,
+  "class_names": [
+    "bacterial_spot",
+    "early_blight",
+    "healthy",
+    "late_blight",
+    "leaf_mold",
+    "mosaic_virus",
+    "septoria_spot",
+    "spotted_spider_mites",
+    "target_spot",
+    "yellow_leaf_curl"
+  ],
+  "splits": {
+    "train": 701,
+    "valid": 200,
+    "test": 100,
+    "total": 1001
+  },
+  "epochs_trained": 100,
+  "batch_size": 32,
+  "best_epoch": 34,
+  "training_duration_seconds": 1636.31,
+  "best_val_accuracy": 0.895,
+  "best_val_loss": 0.679981,
+  "test_accuracy": 0.83,
+  "test_loss": 0.739827,
+  "test_macro_f1": 0.811147,
+  "final_epoch_train_accuracy": 0.990014,
+  "final_epoch_val_accuracy": 0.89,
+  "classification_report": {
+    "bacterial_spot": {
+      "precision": 0.7142857142857143,
+      "recall": 0.5,
+      "f1-score": 0.5882352941176471,
+      "support": 10.0
+    },
+    "early_blight": {
+      "precision": 1.0,
+      "recall": 0.7857142857142857,
+      "f1-score": 0.88,
+      "support": 14.0
+    },
+    "healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 13.0
+    },
+    "late_blight": {
+      "precision": 0.4444444444444444,
+      "recall": 1.0,
+      "f1-score": 0.6153846153846154,
+      "support": 4.0
+    },
+    "leaf_mold": {
+      "precision": 0.8571428571428571,
+      "recall": 0.5,
+      "f1-score": 0.631578947368421,
+      "support": 12.0
+    },
+    "mosaic_virus": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 9.0
+    },
+    "septoria_spot": {
+      "precision": 0.8571428571428571,
+      "recall": 0.75,
+      "f1-score": 0.8,
+      "support": 8.0
+    },
+    "spotted_spider_mites": {
+      "precision": 0.7692307692307693,
+      "recall": 1.0,
+      "f1-score": 0.8695652173913043,
+      "support": 10.0
+    },
+    "target_spot": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1-score": 0.8571428571428571,
+      "support": 9.0
+    },
+    "yellow_leaf_curl": {
+      "precision": 0.8333333333333334,
+      "recall": 0.9090909090909091,
+      "f1-score": 0.8695652173913043,
+      "support": 11.0
+    },
+    "accuracy": 0.83,
+    "macro avg": {
+      "precision": 0.8225579975579975,
+      "recall": 0.8444805194805195,
+      "f1-score": 0.8111472148796149,
+      "support": 100.0
+    },
+    "weighted avg": {
+      "precision": 0.8567246642246643,
+      "recall": 0.83,
+      "f1-score": 0.8261799405063907,
+      "support": 100.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      5,
+      0,
+      0,
+      3,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1
+    ],
+    [
+      1,
+      11,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      6,
+      0,
+      0,
+      3,
+      1,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      9,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      6,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      9,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      10
+    ]
+  ]
+}
