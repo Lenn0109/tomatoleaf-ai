@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
+import importlib
 import io
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -13,6 +14,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, ImageOps
 
+import classifier as classifier_module
 from classifier import PLOTS_DIR, SAMPLES_DIR, TomatoLeafClassifier
 from disease_info import get_disease_info
 
@@ -443,9 +445,14 @@ def render_html(markup: str, target: Any = None) -> None:
     (target or st).markdown(compact, unsafe_allow_html=True)
 
 
+CLASSIFIER_CACHE_VERSION = "v2-leaf-guard"
+
+
 @st.cache_resource(show_spinner="Memuat model EfficientNetB0 (ONNX Runtime)...")
-def load_classifier() -> TomatoLeafClassifier:
-    return TomatoLeafClassifier()
+def load_classifier(version: str = CLASSIFIER_CACHE_VERSION) -> TomatoLeafClassifier:
+    _ = version
+    importlib.reload(classifier_module)
+    return classifier_module.TomatoLeafClassifier()
 
 
 def severity_badge_class(severity: str) -> str:
@@ -1084,7 +1091,7 @@ def render_catalog_tab(clf: TomatoLeafClassifier) -> None:
 
 def main() -> None:
     render_html(CUSTOM_CSS)
-    clf = load_classifier()
+    clf = load_classifier(CLASSIFIER_CACHE_VERSION)
     render_hero_and_kpis(clf)
 
     tab_diag, tab_eval, tab_cat = st.tabs(
