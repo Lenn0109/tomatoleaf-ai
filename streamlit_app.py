@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
-from pathlib import Path
+import io
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import streamlit as st
-from PIL import Image
+from PIL import Image, ImageOps
 
 from classifier import PLOTS_DIR, SAMPLES_DIR, TomatoLeafClassifier
 from disease_info import get_disease_info
@@ -150,6 +153,86 @@ html, body, [class*="css"] {
     margin-top: 0.25rem;
 }
 
+/* Laser Scanner Frame */
+.tl-scan-frame {
+    position: relative;
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #0f172a;
+    border: 2px solid #22c55e;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.16), 0 16px 32px -12px rgba(15, 23, 42, 0.35);
+    margin: 0.5rem 0 0.75rem;
+}
+
+.tl-scan-frame img {
+    width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+    display: block;
+    filter: contrast(1.06) brightness(0.84);
+}
+
+.tl-scan-grid {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(rgba(74, 222, 128, 0.16) 1px, transparent 1px) 0 0 / 24px 24px,
+        linear-gradient(90deg, rgba(74, 222, 128, 0.16) 1px, transparent 1px) 0 0 / 24px 24px;
+    pointer-events: none;
+}
+
+.tl-scan-corner {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 3px solid #4ade80;
+    pointer-events: none;
+}
+.tl-c-tl { top: 12px; left: 12px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+.tl-c-tr { top: 12px; right: 12px; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
+.tl-c-bl { bottom: 12px; left: 12px; border-right: 0; border-top: 0; border-radius: 0 0 0 6px; }
+.tl-c-br { bottom: 12px; right: 12px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+
+.tl-scan-beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 4px;
+    background: linear-gradient(90deg, transparent, #4ade80 22%, #dcfce7 50%, #4ade80 78%, transparent);
+    box-shadow: 0 0 20px 3px rgba(74, 222, 128, 0.95);
+    animation: tl-sweep 1.1s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.tl-scan-pill {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.88);
+    color: #dcfce7;
+    border: 1px solid rgba(74, 222, 128, 0.5);
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+}
+
+@keyframes tl-sweep {
+    0% { transform: translateY(-155px); }
+    50% { transform: translateY(155px); }
+    100% { transform: translateY(-155px); }
+}
+
+@keyframes tl-fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
 /* Cards & Badges */
 .tl-card {
     background: #ffffff;
@@ -158,6 +241,7 @@ html, body, [class*="css"] {
     padding: 1.35rem 1.4rem;
     box-shadow: 0 8px 24px -14px rgba(21, 128, 61, 0.16);
     margin-bottom: 1rem;
+    animation: tl-fade-up 300ms ease-out;
 }
 
 .tl-badge {
@@ -358,6 +442,31 @@ def confidence_bar_color(severity: str) -> str:
     return "linear-gradient(90deg, #d97706, #f59e0b)"
 
 
+def image_to_data_uri(image: Image.Image) -> str:
+    preview = ImageOps.exif_transpose(image).convert("RGB")
+    preview.thumbnail((640, 640))
+    buf = io.BytesIO()
+    preview.save(buf, format="JPEG", quality=85)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}"
+
+
+def render_scan_overlay_html(image: Image.Image, status_text: str) -> str:
+    uri = image_to_data_uri(image)
+    return f"""
+    <div class="tl-scan-frame">
+      <img src="{uri}" alt="Pemindaian citra daun tomat" />
+      <div class="tl-scan-grid"></div>
+      <div class="tl-scan-corner tl-c-tl"></div>
+      <div class="tl-scan-corner tl-c-tr"></div>
+      <div class="tl-scan-corner tl-c-bl"></div>
+      <div class="tl-scan-corner tl-c-br"></div>
+      <div class="tl-scan-beam"></div>
+      <div class="tl-scan-pill mono">{html.escape(status_text)}</div>
+    </div>
+    """
+
+
 def render_hero_and_kpis(clf: TomatoLeafClassifier) -> None:
     metrics = clf.metrics
     arch = metrics.get("model_architecture", "EfficientNetB0")
@@ -487,7 +596,6 @@ def render_prediction_panel(
         unsafe_allow_html=True,
     )
 
-    # Probability distribution
     show_all = st.toggle("Tampilkan seluruh 10 kelas probabilitas", value=False, key="toggle_all_probs")
     preds = result["predictions"] if show_all else result["predictions"][:5]
 
@@ -524,7 +632,6 @@ def render_prediction_panel(
         unsafe_allow_html=True,
     )
 
-    # Symptoms & Recommendations
     col_s, col_r = st.columns(2, gap="medium")
     symptoms_li = "".join(f"<li>{html.escape(s)}</li>" for s in info.get("symptoms", []))
     recs_li = "".join(f"<li>{html.escape(r)}</li>" for r in info.get("recommendations", []))
@@ -557,8 +664,11 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
     left, right = st.columns([1.0, 1.2], gap="large")
 
     selected_image: Optional[Image.Image] = None
+    image_key: Optional[str] = None
     source_label = ""
     ground_truth: Optional[str] = None
+    run_benchmark = False
+    sample_files: List[Tuple[str, Any]] = []
 
     with left:
         mode = st.radio(
@@ -572,11 +682,14 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
             uploaded = st.file_uploader(
                 "Pilih atau seret foto daun tomat (JPG, PNG, WEBP, BMP)",
                 type=["jpg", "jpeg", "png", "webp", "bmp"],
-                help="Ukuran maksimal 15 MB. Foto satu helai daun tomat dengan pencahayaan jelas memberikan hasil paling akurat.",
+                help="Ukuran maksimal 15 MB. Setelah foto tampil, tekan tombol Analisis Citra Daun.",
             )
             if uploaded is not None:
-                selected_image = Image.open(uploaded)
+                raw_bytes = uploaded.getvalue()
+                digest = hashlib.md5(raw_bytes).hexdigest()[:12]
+                selected_image = Image.open(io.BytesIO(raw_bytes))
                 source_label = uploaded.name
+                image_key = f"upload:{uploaded.name}:{digest}"
 
         elif mode == "Sampel Uji (10 Kelas)":
             sample_files = [
@@ -597,75 +710,181 @@ def render_diagnostics_tab(clf: TomatoLeafClassifier) -> None:
                 selected_image = Image.open(sample_path)
                 source_label = sample_path.name
                 ground_truth = cls_id
-
-                # 1-Click 10-Sample Live Benchmark
-                if st.button("Jalankan Benchmark 10 Sampel Sekaligus", type="secondary", width="stretch"):
-                    rows = []
-                    matched = 0
-                    total_ms = 0.0
-                    for s_cls, s_path in sample_files:
-                        with Image.open(s_path) as s_img:
-                            res = clf.predict_pil(s_img)
-                        ok = res["predicted_class"] == s_cls
-                        matched += int(ok)
-                        total_ms += res["inference_ms"]
-                        rows.append(
-                            {
-                                "Aktual": get_disease_info(s_cls)["name_id"],
-                                "Prediksi": res["disease"]["name_id"],
-                                "Confidence": f"{res['confidence']:.1f}%",
-                                "Latency": f"{res['inference_ms']:.1f} ms",
-                                "Status": "Cocok" if ok else "Berbeda",
-                            }
-                        )
-                    avg_ms = total_ms / max(1, len(sample_files))
-                    st.success(
-                        f"Benchmark 10 Kelas Unseen: {matched}/{len(sample_files)} Benar "
-                        f"({matched / len(sample_files) * 100:.0f}%) — Rata-rata {avg_ms:.1f} ms/citra"
-                    )
-                    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+                image_key = f"sample:{cls_id}"
             else:
                 st.info("Folder sampel uji belum tersedia.")
 
         else:
             cam_photo = st.camera_input("Ambil foto daun tomat dengan kamera")
             if cam_photo is not None:
-                selected_image = Image.open(cam_photo)
+                raw_bytes = cam_photo.getvalue()
+                digest = hashlib.md5(raw_bytes).hexdigest()[:12]
+                selected_image = Image.open(io.BytesIO(raw_bytes))
                 source_label = "camera_capture.jpg"
+                image_key = f"camera:{digest}"
 
+        preview_slot = st.empty()
         if selected_image is not None:
-            st.image(
+            preview_slot.image(
                 selected_image,
                 caption=f"{source_label} ({selected_image.width}×{selected_image.height} px)",
                 width="stretch",
             )
         else:
-            st.markdown(
+            preview_slot.markdown(
                 """
                 <div class="tl-card" style="text-align:center;padding:2.5rem 1.5rem;">
                   <p style="font-weight:700;font-size:1.02rem;color:#0f172a;margin:0 0 0.4rem;">
                     Belum Ada Citra Dipilih
                   </p>
                   <p style="font-size:0.88rem;color:#475569;margin:0;">
-                    Unggah foto daun tomat atau pilih mode <strong>Sampel Uji (10 Kelas)</strong> untuk mencoba inferensi real-time.
+                    Unggah foto daun tomat atau pilih mode <strong>Sampel Uji (10 Kelas)</strong>, lalu klik tombol <strong>Analisis Citra Daun</strong>.
                   </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
+        analyze_clicked = st.button(
+            "Analisis Citra Daun",
+            type="primary",
+            disabled=selected_image is None,
+            width="stretch",
+        )
+
+        if mode == "Sampel Uji (10 Kelas)" and sample_files:
+            run_benchmark = st.button(
+                "Jalankan Benchmark 10 Sampel Sekaligus",
+                type="secondary",
+                width="stretch",
+            )
+
+        if run_benchmark and sample_files:
+            rows = []
+            matched = 0
+            total_ms = 0.0
+            bench_prog = st.progress(0, text="Menjalankan benchmark 10 kelas...")
+            for idx, (s_cls, s_path) in enumerate(sample_files, start=1):
+                with Image.open(s_path) as s_img:
+                    res = clf.predict_pil(s_img)
+                ok = res["predicted_class"] == s_cls
+                matched += int(ok)
+                total_ms += res["inference_ms"]
+                rows.append(
+                    {
+                        "Aktual": get_disease_info(s_cls)["name_id"],
+                        "Prediksi": res["disease"]["name_id"],
+                        "Confidence": f"{res['confidence']:.1f}%",
+                        "Latency": f"{res['inference_ms']:.1f} ms",
+                        "Status": "Cocok" if ok else "Berbeda",
+                    }
+                )
+                bench_prog.progress(int(idx / len(sample_files) * 100), text=f"Menguji kelas {idx}/{len(sample_files)}...")
+                time.sleep(0.08)
+            bench_prog.empty()
+            avg_ms = total_ms / max(1, len(sample_files))
+            st.success(
+                f"Benchmark 10 Kelas Unseen: {matched}/{len(sample_files)} Benar "
+                f"({matched / len(sample_files) * 100:.0f}%) — Rata-rata {avg_ms:.1f} ms/citra"
+            )
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+
     with right:
-        if selected_image is not None:
-            result = clf.predict_pil(selected_image)
-            render_prediction_panel(result, source_label=source_label, ground_truth=ground_truth)
+        result_slot = st.empty()
+
+        if analyze_clicked and selected_image is not None and image_key is not None:
+            stages = [
+                (22, "[1/4] Pra-pemrosesan & Resize 224×224 RGB...", 0.42),
+                (56, "[2/4] Ekstraksi Fitur Tekstur (EfficientNetB0)...", 0.52),
+                (86, "[3/4] Inferensi Klasifikasi 10 Kelas (ONNX)...", 0.46),
+                (100, "[4/4] Menyusun Profil Diagnosis & Rekomendasi...", 0.36),
+            ]
+            computed_result: Optional[Dict[str, Any]] = None
+
+            with result_slot.container():
+                st.markdown(
+                    """
+                    <div class="tl-card" style="padding:1.6rem;">
+                      <span class="tl-badge tl-badge-green">SCANNING ACTIVE</span>
+                      <h2 style="margin:0.5rem 0 0.25rem;font-size:1.3rem;color:#0f172a;">
+                        Menganalisis Citra Daun Tomat...
+                      </h2>
+                      <p style="margin:0;font-size:0.88rem;color:#475569;">
+                        Pipeline EfficientNetB0 + ONNX Runtime sedang memindai pola bercak, warna klorosis, dan struktur helai daun.
+                      </p>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                progress_bar = st.progress(5, text="Menyiapkan pipeline analisis...")
+                stage_log = st.empty()
+                completed_lines: List[str] = []
+
+                for pct, label, delay in stages:
+                    preview_slot.markdown(
+                        render_scan_overlay_html(selected_image, label),
+                        unsafe_allow_html=True,
+                    )
+                    progress_bar.progress(pct, text=label)
+                    completed_lines.append(f"- `{pct:3d}%` {label}")
+                    stage_log.markdown("\n".join(completed_lines))
+
+                    if pct == 86:
+                        computed_result = clf.predict_pil(selected_image)
+                    time.sleep(delay)
+
+            if computed_result is None:
+                computed_result = clf.predict_pil(selected_image)
+
+            # Restore crisp clean preview photo after scan animation completes
+            preview_slot.image(
+                selected_image,
+                caption=f"{source_label} ({selected_image.width}×{selected_image.height} px)",
+                width="stretch",
+            )
+
+            st.session_state["analyzed_key"] = image_key
+            st.session_state["analyzed_result"] = computed_result
+            st.session_state["analyzed_source"] = source_label
+            st.session_state["analyzed_gt"] = ground_truth
+            result_slot.empty()
+
+        # Render persisted result only if it matches the currently selected image
+        if (
+            selected_image is not None
+            and image_key is not None
+            and st.session_state.get("analyzed_key") == image_key
+            and st.session_state.get("analyzed_result") is not None
+        ):
+            render_prediction_panel(
+                st.session_state["analyzed_result"],
+                source_label=st.session_state.get("analyzed_source", source_label),
+                ground_truth=st.session_state.get("analyzed_gt"),
+            )
+        elif selected_image is not None:
+            result_slot.markdown(
+                f"""
+                <div class="tl-card" style="text-align:center;padding:3.8rem 2rem;">
+                  <span class="tl-badge tl-badge-green">CITRA SIAP DIANALISIS</span>
+                  <h2 style="margin:0.7rem 0 0.5rem;font-size:1.3rem;color:#0f172a;">
+                    Klik Tombol &ldquo;Analisis Citra Daun&rdquo;
+                  </h2>
+                  <p style="margin:0 auto;max-width:44ch;font-size:0.92rem;color:#475569;">
+                    Foto <strong>{html.escape(source_label)}</strong> sudah siap di panel kiri. Tekan tombol
+                    <strong>Analisis Citra Daun</strong> untuk memulai pemindaian visual dan melihat hasil diagnosis lengkap.
+                  </p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
         else:
-            st.markdown(
+            result_slot.markdown(
                 """
                 <div class="tl-card" style="text-align:center;padding:4rem 2rem;">
                   <h2 style="margin:0 0 0.6rem;font-size:1.25rem;color:#0f172a;">Siap Mendiagnosis Daun Tomat</h2>
                   <p style="margin:0 auto;max-width:44ch;font-size:0.92rem;color:#475569;">
-                    Unggah citra daun tomat atau pilih salah satu dari 10 sampel hold-out test untuk menampilkan
-                    klasifikasi penyakit, skor keyakinan, distribusi probabilitas, gejala visual, serta rekomendasi penanganan.
+                    Unggah citra daun tomat atau pilih salah satu dari 10 sampel hold-out test di panel kiri,
+                    lalu klik <strong>Analisis Citra Daun</strong> untuk menjalankan pemindaian EfficientNetB0.
                   </p>
                 </div>
                 """,
